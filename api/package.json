@@ -1,6 +1,6 @@
 {
-  "name": "@blue-environment/api",
-  "version": "0.1.0",
+  "name": "@hackeros/blue-api",
+  "version": "0.8.0",
   "description": "TypeScript SDK for building Blue Store apps, plugins and themes for Blue Environment (blue.hk / .blue packages).",
   "license": "GPL-3.0",
   "type": "module",
@@ -36,7 +36,8 @@
     "build": "tsup src/index.ts --format esm,cjs --dts --clean --target es2020",
     "dev": "tsup src/index.ts --format esm,cjs --dts --watch --target es2020",
     "typecheck": "tsc --noEmit",
-    "test": "node --test dist/test/*.test.js"
+    "test": "npm run typecheck && node --test test/*.test.mjs",
+    "prepublishOnly": "npm run typecheck && npm run build && node --test test/*.test.mjs"
   },
   "devDependencies": {
     "tsup": "^8.3.0",
@@ -44,5 +45,13 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "homepage": "https://github.com/HackerOS-Linux-System/Blue-Environment/tree/main/api#readme",
+  "bugs": {
+    "url": "https://github.com/HackerOS-Linux-System/Blue-Environment/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }
