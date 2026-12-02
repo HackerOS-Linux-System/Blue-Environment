@@ -1,1 +1,130 @@
+name: build-api
 
+# Buduje, testuje i publikuje bibliotekę npm @hackeros/blue-api (katalog api/) na npm.
+# Sekret repozytorium: BLUE_TOKEN_API  (token npm typu "Automation" albo "Granular"
+# z prawem zapisu do organizacji @hackeros).
+#
+#  - pull request / push do main: typecheck + build + testy + `npm pack` (bez publikacji),
+#  - tag `api-v*` (np. api-v0.1.0) albo ręczne uruchomienie z zaznaczonym "publish": publikacja na npm.
+#
+# Uwaga: tagi `v*` należą do build.yml (release aplikacji), a `blue-connect-v*` do Blue-Connect,
+# dlatego SDK ma własny prefiks `api-v*`. Wersja z tagu MUSI zgadzać się z api/package.json.
+
+on:
+  push:
+    branches: [main]
+    tags: ["api-v*"]
+    paths:
+      - "api/**"
+      - ".github/workflows/build-api.yml"
+  pull_request:
+    paths:
+      - "api/**"
+      - ".github/workflows/build-api.yml"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Opublikować na npm?"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write   # provenance
+
+concurrency:
+  group: build-api-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+
+      # package-lock.json jest w .gitignore, więc `npm ci` nie zadziała w czystym checkoucie.
+      - name: Zainstaluj zależności
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: "Build (tsup: ESM + CJS + .d.ts)"
+        run: npm run build
+
+      - name: Testy (smoke test zbudowanej paczki)
+        run: node --test test/*.test.mjs
+
+      - name: Sprawdź nazwę paczki
+        run: |
+          NAME="$(node -p "require('./package.json').name")"
+          echo "name=$NAME"
+          [ "$NAME" = "@hackeros/blue-api" ] || { echo "::error::nazwa paczki ($NAME) różni się od @hackeros/blue-api"; exit 1; }
+
+      - name: Sprawdź, że wersja z tagu = wersja w package.json
+        if: startsWith(github.ref, 'refs/tags/api-v')
+        run: |
+          PKG="$(node -p "require('./package.json').version")"
+          TAG="${GITHUB_REF#refs/tags/api-v}"
+          echo "package.json=$PKG tag=$TAG"
+          [ "$PKG" = "$TAG" ] || { echo "::error::wersja paczki ($PKG) różni się od tagu ($TAG)"; exit 1; }
+
+      - name: Sprawdź zawartość paczki
+        run: npm pack --dry-run
+
+      - name: Zbuduj tarball
+        run: npm pack
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blue-api-tarball
+          path: api/*.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/api-v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    runs-on: ubuntu-latest
+    environment: npm
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+
+      - name: Zainstaluj zależności (tsup + typescript dla prepublishOnly)
+        run: npm install --no-audit --no-fund
+
+      - name: Czy ta wersja jest już na npm?
+        id: exists
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.BLUE_TOKEN_API }}
+        run: |
+          NAME="$(node -p "require('./package.json').name")"
+          VER="$(node -p "require('./package.json').version")"
+          if npm view "$NAME@$VER" version >/dev/null 2>&1; then
+            echo "$NAME@$VER już istnieje — pomijam publikację"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # prepublishOnly (typecheck + build + testy) odpala się automatycznie przy `npm publish`.
+      - name: Publikuj na npm
+        if: steps.exists.outputs.skip != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.BLUE_TOKEN_API }}
+        run: npm publish --access public --provenance
