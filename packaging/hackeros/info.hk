@@ -1,4 +1,19 @@
-// curl
+[metadata]
+-> name    => blue-environment
+-> version => 0.8.0
+-> authors => HackerOS Team
+-> license => see upstream
+-> tags    => "hackeros"
+-> bins.blue-environment => "bin/blue-environment"
 
-^> mkdir -p /usr/share/Blue-Environment
-^> curl -L -o /usr/share/Blue-Environment/blue-environment https://github.com/HackerOS-Linux-System/Blue-Environment/releases/download/v0.8/blue-environment
+[description]
+-> summary => Blue Environment
+
+[specs]
+-> arch => x86_64
+
+[sandbox]
+-> disabled => true
+
+[recipe]
+-> asset.n1 => "https://github.com/HackerOS-Linux-System/Blue-Environment/releases/download/v0.8/blue-environment d3d81887d1027eb49b99d836fef12230c8b45f6ac8a18c93585bc8405e0d5381 bin/blue-environment"
