@@ -2,12 +2,13 @@
 -> name    => blue-environment
 -> version => 0.8.0
 -> authors => HackerOS Team
--> license => see upstream
--> tags    => "hackeros"
+-> license => GPL-3.0
+-> tags    => "desktop, wayland, hackeros"
 -> bins.blue-environment => "bin/blue-environment"
 
 [description]
--> summary => Blue Environment
+-> summary => Blue Environment — środowisko graficzne
+-> long    => Środowisko graficzne Wayland dla HackerOS oparte na Tauri i Svelte.
 
 [specs]
 -> arch => x86_64
